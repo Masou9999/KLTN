@@ -51,6 +51,9 @@ namespace KLTN.Game.Presentation
         [SerializeField]
         private CombatVfxPresenter vfxPresenter;
 
+        [SerializeField]
+        private CombatVfxPresenter vongNhiVfxPresenter;
+
         [Header("Audio")]
         [SerializeField]
         private AudioSource sfxAudioSource;
@@ -61,6 +64,13 @@ namespace KLTN.Game.Presentation
         [Tooltip("Ability impact on a card or nexus. Falls back to Attack Sfx when empty.")]
         [SerializeField]
         private AudioClip abilityHitSfx;
+
+        [Header("Vong Nhi Audio")]
+        [SerializeField]
+        private AudioClip vongNhiCastSfx;
+
+        [SerializeField]
+        private AudioClip vongNhiImpactSfx;
 
         [Header("Damage Feedback")]
         [SerializeField]
@@ -282,6 +292,34 @@ private static void SetCombatAnimating(bool isAnimating)
 
             sfxAudioSource.PlayOneShot(clip);
         }
+
+
+private void PlayVongNhiCastSfx()
+{
+    if (sfxAudioSource == null || vongNhiCastSfx == null)
+    {
+        return;
+    }
+
+    sfxAudioSource.PlayOneShot(vongNhiCastSfx);
+}
+
+private void PlayVongNhiImpactSfx()
+{
+    if (vongNhiImpactSfx == null)
+    {
+        PlayAbilityHitSfx();
+        return;
+    }
+
+    if (sfxAudioSource == null)
+    {
+        return;
+    }
+
+    sfxAudioSource.PlayOneShot(vongNhiImpactSfx);
+}
+
 
         #endregion
     }
