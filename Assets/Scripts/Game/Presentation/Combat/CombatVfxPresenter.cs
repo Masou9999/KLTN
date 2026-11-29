@@ -231,45 +231,116 @@ private float vongNhiSoulOrbScale = 3f;
 
     Destroy(soulOrb, 2f);
 }
+
 public IEnumerator PlayVongNhiSoulBlast(
     Vector3 startWorldPosition,
     Vector3 targetWorldPosition
 )
 {
-    if (vongNhiSoulBlastPrefab == null)
+    if (vongNhiSoulBlastPrefab == null || !initialized)
     {
         yield break;
     }
 
-    if (!initialized ||
-        !TryConvertPosition(startWorldPosition, out Vector3 startVfxPosition))
+    if (!TryConvertPosition(
+        startWorldPosition,
+        out Vector3 startVfxPosition))
     {
         yield break;
     }
+
     if (!TryConvertPosition(
-    targetWorldPosition,
-    out Vector3 targetVfxPosition))
-{
-    yield break;
+        targetWorldPosition,
+        out Vector3 targetVfxPosition))
+    {
+        yield break;
+    }
+
+    GameObject soulBlast = Instantiate(
+        vongNhiSoulBlastPrefab,
+        startVfxPosition,
+        Quaternion.identity,
+        effectRoot
+    );
+
+    SetLayerRecursively(soulBlast, effectLayer);
+
+    float duration = 0.55f;
+    float elapsed = 0f;
+
+    Vector3 direction = targetVfxPosition - startVfxPosition;
+
+    Vector3 curveDirection = Vector3.Cross(
+        vfxCamera.transform.forward,
+        direction.normalized
+    );
+
+    float curveHeight = Mathf.Min(
+        direction.magnitude * 0.18f,
+        1.5f
+    );
+
+    while (elapsed < duration)
+    {
+        if (soulBlast == null)
+        {
+            yield break;
+        }
+
+        elapsed += Time.unscaledDeltaTime;
+
+        float t = Mathf.Clamp01(elapsed / duration);
+
+        float progress = t * t * (3f - 2f * t);
+
+        Vector3 position = Vector3.Lerp(
+            startVfxPosition,
+            targetVfxPosition,
+            progress
+        );
+
+        position += curveDirection
+            * Mathf.Sin(progress * Mathf.PI)
+            * curveHeight;
+
+        soulBlast.transform.position = position;
+
+        yield return null;
+    }
+
+    if (soulBlast == null)
+    {
+        yield break;
+    }
+
+    soulBlast.transform.position = targetVfxPosition;
+
+    ParticleSystem[] particles =
+        soulBlast.GetComponentsInChildren<ParticleSystem>(true);
+
+    foreach (ParticleSystem particle in particles)
+    {
+        if (particle.gameObject.name == "SoulBlastCore")
+        {
+            particle.Stop(
+                false,
+                ParticleSystemStopBehavior.StopEmittingAndClear
+            );
+        }
+        else
+        {
+            particle.Stop(
+                false,
+                ParticleSystemStopBehavior.StopEmitting
+            );
+        }
+    }
+
+    PlayVongNhiSoulOrb(targetWorldPosition);
+
+    Destroy(soulBlast, 2f);
 }
-GameObject soulBlast = Instantiate(
-    vongNhiSoulBlastPrefab,
-    startVfxPosition,
-    Quaternion.identity,
-    effectRoot
-);
-SetLayerRecursively(soulBlast, effectLayer);
-float duration = 0.36f;
-float elapsed = 0f;
-while (elapsed < duration)
-{
-    elapsed += Time.unscaledDeltaTime;
-    soulBlast.transform.position = Vector3.Lerp(startVfxPosition, targetVfxPosition, Mathf.Clamp01(elapsed / duration));
-    yield return null;
-}
-PlayVongNhiSoulOrb(targetWorldPosition);
-Destroy(soulBlast, 0.4f);
-}
+
 
         #endregion
 

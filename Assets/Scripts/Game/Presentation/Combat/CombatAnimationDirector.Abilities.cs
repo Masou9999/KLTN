@@ -621,17 +621,24 @@ namespace KLTN.Game.Presentation
 
             yield return PlayAbilityCastPulse(source);
             if (effect.abilityId == "vong_nhi_ally_death")
-            {
-                if (vfxPresenter != null)
-                {
-                    yield return vfxPresenter.PlayVongNhiSoulBlast(
-                        sourcePosition,
-                        targetPosition
-                    );
-                }
+{
 
-                PlayAbilityHitSfx();
-            }
+var presenter = vongNhiVfxPresenter != null
+    ? vongNhiVfxPresenter
+    : vfxPresenter;
+
+if (presenter != null)
+{
+    PlayVongNhiCastSfx();
+
+    yield return presenter.PlayVongNhiSoulBlast(
+        sourcePosition,
+        targetPosition
+    );
+}
+
+PlayVongNhiImpactSfx();
+}
             else
             {
                 yield return PlayAbilityProjectile(
