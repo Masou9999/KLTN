@@ -53,7 +53,7 @@ namespace KLTN.Game.Presentation
             // Pending Play cards have their own sorting Canvas. Sibling order alone
             // cannot put a centered charge or a revive stream above those cards.
             Canvas overlay=graphics.GetComponent<Canvas>();
-            MatchSorting.Apply(overlay, MatchSorting.Effects, 10);
+            MatchSorting.ApplyAbilityEffects(overlay);
             // A pending source card may still be displayed in the targeting HUD.
             // Lift this effect within that band, never over phase/modal/system UI.
             foreach(var rect in new[] {source,target})

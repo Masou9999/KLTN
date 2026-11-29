@@ -423,8 +423,8 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4284078591
-  m_fontColor: {r: 1, g: 0.8509804, b: 0.34901962, a: 1}
+    rgba: 4284715469
+  m_fontColor: {r: 0.8039216, g: 0.5686275, b: 0.3882353, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -11537,7 +11537,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4290632168
   m_fontColor: {r: 0.91, g: 0.85, b: 0.74, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -11550,7 +11550,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2

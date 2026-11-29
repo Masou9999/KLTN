@@ -331,6 +331,7 @@ public sealed class DedicatedServerBootstrap : MonoBehaviour
             return;
         }
 
+        //Luồng kết nối lần đầu
         if (string.IsNullOrWhiteSpace(payload.playerId) || string.IsNullOrWhiteSpace(payload.accessToken))
         {
             Reject(clientId, response, AdmissionRejection.MissingPayload);
@@ -388,22 +389,26 @@ public sealed class DedicatedServerBootstrap : MonoBehaviour
         );
 
         // The same player may have connected again while this request waited for a poll.
+        // 1. Chống Race Condition trong lúc đợi Poll
         if (rejection == AdmissionRejection.None && verifyingPlayerIds.Contains(payload.playerId))
         {
             rejection = AdmissionRejection.DuplicatePlayer;
         }
 
+        // 2. Chiếm slot trong phòng đấu (Atomic Reservation)
         if (rejection == AdmissionRejection.None && !session.TryAddMember(payload.playerId))
         {
             rejection = AdmissionRejection.MatchFull;
         }
 
+        // 3. Từ chối nếu vướng bất kỳ điều kiện nào ở trên
         if (rejection != AdmissionRejection.None)
         {
             Reject(clientId, response, rejection);
             return;
         }
 
+        // 4. Đánh dấu đang xác minh và gọi xác thực Backend
         verifyingPlayerIds.Add(payload.playerId);
         await AdmitAsync(clientId, payload, session, false, response);
     }
@@ -453,6 +458,9 @@ public sealed class DedicatedServerBootstrap : MonoBehaviour
             using var timeout = new CancellationTokenSource(
                 TimeSpan.FromSeconds(admissionTimeoutSeconds)
             );
+            // Server gửi lên Cloud Code: matchId, playerId, và accessToken
+            // để kiểm tra xem player này có được Matchmaker xếp vào trận này không 
+            // và token có hợp lệ không.
             admission = await MatchServerContext.Reporter.AdmitPlayerAsync(
                 session.MatchId,
                 payload.playerId,
@@ -474,6 +482,8 @@ public sealed class DedicatedServerBootstrap : MonoBehaviour
             verifyingPlayerIds.Remove(payload.playerId);
         }
 
+        // Hàm asycn nên trong lúc CloudCode đang xử lý, server có thể bị shutdown 
+        // hoặc NetworkManager bị hủy, nên cần kiểm tra lại
         if (this == null || networkManager == null || !networkManager.IsListening)
         {
             return;

@@ -12,7 +12,8 @@ namespace KLTN.Game.Presentation
         private QuyCauFlamePresenter flames;
         private QuyCauFlameProfile flameProfile;
         private bool flameProfileLoaded;
-        private string[][] flameCombatIds;
+        private CardViewDto[][] flameCombatCards;
+        private bool flameCombatFinished;
         private readonly HashSet<string> flameDeparted = new HashSet<string>();
         private readonly HashSet<string> flameDead = new HashSet<string>();
 
@@ -22,6 +23,7 @@ namespace KLTN.Game.Presentation
         /// </summary>
         private void LateUpdate()
         {
+            if (flameCombatFinished) return;
             if (projection?.Current == null
                 || projection.Current.outcome != (int)MatchOutcome.Running)
             {
@@ -70,19 +72,26 @@ namespace KLTN.Game.Presentation
                 bool desired = source != null && !dead
                     && !flameDeparted.Contains(source.InstanceId)
                     && source.DefinitionId == flameProfile.definitionId;
+                // Support was committed for the whole combat. A source dying in an
+                // earlier slot must not end coverage before later slots resolve.
+                if (flameCombatCards != null)
+                    desired = slot > 0
+                        && flameCombatCards[opponent ? 1 : 0][slot - 1]?.definitionId
+                            == flameProfile.definitionId;
                 RectTransform anchor = target != null
                     && !flameDead.Contains(target.InstanceId) ? target.CardRect : slots[slot];
                 flames.UpdateSlot(offset + slot, desired, anchor,
-                    Time.unscaledDeltaTime, dead);
+                    Time.unscaledDeltaTime, dead && flameCombatCards == null);
             }
         }
 
         private NetworkCardVisual GetFlameOccupant(bool opponent, int slot)
         {
-            if (flameCombatIds != null)
+            if (flameCombatCards != null)
             {
-                string[] ids = flameCombatIds[opponent ? 1 : 0];
-                if (slot < ids.Length && TryGetFaceUpVisual(ids[slot], out var combat))
+                CardViewDto[] combatCards = flameCombatCards[opponent ? 1 : 0];
+                if (slot < combatCards.Length && combatCards[slot] != null
+                    && TryGetFaceUpVisual(combatCards[slot].instanceId, out var combat))
                     return combat;
                 return null;
             }
@@ -108,8 +117,9 @@ namespace KLTN.Game.Presentation
 
         private void PrepareFlameCombat(RoundResolutionDto resolution, int viewerSeat)
         {
-            flameCombatIds = new[] { new string[selfBoardSlots.Length],
-                new string[opponentBoardSlots.Length] };
+            flameCombatFinished = false;
+            flameCombatCards = new[] { new CardViewDto[selfBoardSlots.Length],
+                new CardViewDto[opponentBoardSlots.Length] };
             foreach (CombatStepDto step in resolution.steps)
             {
                 if (step == null) continue;
@@ -124,11 +134,19 @@ namespace KLTN.Game.Presentation
             // card whose seat defaults to Host (0). Skipping it keeps that default from
             // overwriting the real occupant of the same slot.
             if (string.IsNullOrWhiteSpace(card?.cardBefore?.instanceId)) return;
-            string[] ids = flameCombatIds[card.seat == viewerSeat ? 0 : 1];
-            if (slot >= 0 && slot < ids.Length) ids[slot] = card.cardBefore.instanceId;
+            CardViewDto[] cards = flameCombatCards[card.seat == viewerSeat ? 0 : 1];
+            if (slot >= 0 && slot < cards.Length) cards[slot] = card.cardBefore;
         }
 
-        /// <summary>Ends source coverage at the presented death/return, before final projection.</summary>
+        public void EndFlameCombat()
+        {
+            ClearFlames();
+            // The projection still holds the pre-combat board until ability
+            // animations finish. Do not restart its flames in that interval.
+            flameCombatFinished = true;
+        }
+
+        /// <summary>Tracks departed visuals; committed combat coverage lasts until EndFlameCombat.</summary>
         public void NotifyFlameDeparture(string instanceId, bool died)
         {
             if (string.IsNullOrEmpty(instanceId)) return;
@@ -138,7 +156,8 @@ namespace KLTN.Game.Presentation
 
         private void ResetFlameBoardState()
         {
-            flameCombatIds = null;
+            flameCombatCards = null;
+            flameCombatFinished = false;
             flameDeparted.Clear();
             flameDead.Clear();
         }

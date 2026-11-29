@@ -200,7 +200,7 @@ public sealed class DedicatedMatchmakerClient : MonoBehaviour
         RefreshBackButton();
         isConnecting = false;
         elapsedTime = 0f;
-        SetActionLabel("Hủy tìm trận");
+        SetActionLabel("Hủy");
         ShowSearchingState();
 
         try
@@ -475,8 +475,8 @@ public sealed class DedicatedMatchmakerClient : MonoBehaviour
         // Remembered so a lost connection can be retried within the 45 s grace period.
         MatchConnectionController.RememberDedicated(assignment.Ip, port, assignment.MatchId);
         isConnecting = true;
-        SetActionLabel("Đang kết nối");
-        ShowResultState("Đã tìm thấy trận. Đang kết nối server...");
+        SetActionLabel("Hủy");
+        ShowResultState("Đang vào trận...");
 
         if (matchmakingButton != null)
         {

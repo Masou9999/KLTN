@@ -9,6 +9,54 @@ namespace KLTN.CloudCode.MatchServer
     {
         public const long GraceMs = 45000;
 
+        // The route is private to its authenticated owner. Membership and final status
+        // are always checked against the server-owned match before it is returned.
+        public static async Task<string> SaveRouteAsync(FirestoreAdmin db, string player,
+            string matchId, string json)
+        {
+            Validate(player);
+            Validate(matchId);
+            if (json == null || json.Length > 2048) throw new MatchRejectedException("bad_route");
+            var route = JsonNode.Parse(json).AsObject();
+            if (route["owner"]?.GetValue<string>() != player ||
+                route["matchId"]?.GetValue<string>() != matchId)
+                throw new MatchRejectedException("bad_route");
+            return await db.RunTransactionAsync(async tx =>
+            {
+                var fields = FirestoreAdmin.Fields((await tx.GetAsync(MatchRecords.MatchPath(matchId))).document);
+                if (!FirestoreAdmin.GetStrings(fields, "players").Contains(player))
+                    throw new MatchRejectedException("not_in_match");
+                if (FirestoreAdmin.Has(fields, "reportedAt")) return "finished";
+                string path = PlayerDirectory.PlayerPath(player) + "/recovery/current";
+                var (old, _) = await tx.GetAsync(path);
+                string previous = FirestoreAdmin.GetString(FirestoreAdmin.Fields(old), "matchId");
+                if (!string.IsNullOrEmpty(previous) && previous != matchId)
+                {
+                    var previousFields = FirestoreAdmin.Fields(
+                        (await tx.GetAsync(MatchRecords.MatchPath(previous))).document);
+                    if (previousFields != null && FirestoreAdmin.ParseTimestamp(previousFields["createdAt"]) >
+                        FirestoreAdmin.ParseTimestamp(fields["createdAt"])) return "superseded";
+                }
+                await tx.CommitAsync(new JsonArray { tx.Write(path, new JsonObject {
+                    ["matchId"] = FirestoreAdmin.String(matchId),
+                    ["route"] = FirestoreAdmin.String(json)
+                }) });
+                return "saved";
+            });
+        }
+
+        public static async Task<string> FindRouteAsync(FirestoreAdmin db, string player, long now)
+        {
+            Validate(player);
+            var record = FirestoreAdmin.Fields(
+                (await db.GetAsync(PlayerDirectory.PlayerPath(player) + "/recovery/current")).document);
+            string id = FirestoreAdmin.GetString(record, "matchId");
+            if (string.IsNullOrEmpty(id)) return "";
+            string status = await PlayerAsync(db, id, player, false, now);
+            if (status == "won" || status == "lost" || status == "finished") return "";
+            return FirestoreAdmin.GetString(record, "route") ?? "";
+        }
+
         // Only the backend clock participates in a host lease decision.
         internal static bool Expired(JsonObject fields, long now)
         {

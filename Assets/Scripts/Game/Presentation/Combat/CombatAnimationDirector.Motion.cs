@@ -56,6 +56,7 @@ namespace KLTN.Game.Presentation
             ResetFeedbackViews();
 
             yield return AnimateSurvivingCombatCardsReturnToReserve(update);
+            boardPresenter.EndFlameCombat();
 
             activeDeathFeedbacks.Clear();
             pendingDeathsById.Clear();

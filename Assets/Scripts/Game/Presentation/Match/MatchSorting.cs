@@ -21,6 +21,15 @@ namespace KLTN.Game.Presentation
         public const string Result = "GameResult";
         public const string SystemOverlay = "SystemOverlay";
 
+        /// <summary>
+        /// Places travelling effects above mana/actions, below targeting and modals.
+        /// Shared with the authored Vong Nhi output canvas (HUD order 450).
+        /// </summary>
+        public static void ApplyAbilityEffects(Canvas canvas)
+        {
+            Apply(canvas, Hud, 50);
+        }
+
         public static int Order(string layer, int offset = 0)
         {
             int basis = layer switch

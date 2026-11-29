@@ -36,6 +36,19 @@ namespace KLTN.Infrastructure.CloudCode
                 cancellationToken);
         }
 
+        public static Task<string> FindRecoveryAsync()
+        {
+            return RecoverAsync("", false);
+        }
+
+        public static Task<string> SaveRecoveryAsync(string matchId, string json)
+        {
+            return CallAsync<string>("RecoverMatch", new Dictionary<string, object>
+            {
+                ["matchId"] = matchId, ["surrender"] = false, ["recoveryRoute"] = json
+            }, CancellationToken.None);
+        }
+
         public static Task<string> RecoverAsync(string matchId, bool surrender)
         {
             return CallAsync<string>("RecoverMatch", new Dictionary<string, object>

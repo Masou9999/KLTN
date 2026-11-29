@@ -943,6 +943,40 @@ namespace KLTN.Game.Domain.Tests
             Assert.AreEqual(1, supported.GetDamage(supportedDefinition));
         }
 
+        [Test]
+        public void AttackerSupport_EndsAfterCombat_EvenWhenSourceDies_WithoutClearingOtherBuffs()
+        {
+            foreach (bool sourceDies in new[] { false, true })
+            {
+                var support = Ability("support", AbilityTrigger.Support,
+                    new EffectDefinition(EffectKind.Buff, EffectTarget.TriggerSubject,
+                        amount: 2, duration: EffectDuration.WhileOnBoard));
+                var dogDefinition = Unit("supporter", 2, 3, UnitKeyword.None, support);
+                var allyDefinition = Unit("ally", 5, 1, UnitKeyword.None);
+                var blockerDefinition = Unit("blocker", 8, sourceDies ? 2 : 1, UnitKeyword.None);
+                var state = CreateReadyState();
+                var dog = AddReserve(state.Host, 1, dogDefinition);
+                var ally = AddReserve(state.Host, 2, allyDefinition);
+                var blocker = AddReserve(state.Guest, 3, blockerDefinition);
+                ally.ApplyBuff(allyDefinition, 1, 0, EffectDuration.Permanent);
+                ally.ApplyBuff(allyDefinition, 1, 0, EffectDuration.ThisRound);
+                var engine = Engine(dogDefinition, allyDefinition, blockerDefinition);
+                int round = state.RoundNumber;
+                Assert.IsTrue(engine.TryDeclareAttack(state, SeatId.Host,
+                    new[] { dog.InstanceId, ally.InstanceId, 0UL }).Accepted);
+                Assert.AreEqual(5, ally.GetDamage(allyDefinition));
+                var combat = engine.TryDeclareBlock(state, SeatId.Guest,
+                    new[] { blocker.InstanceId, 0UL, 0UL });
+                Assert.IsTrue(combat.Accepted);
+                Assert.AreEqual(5, combat.Resolution.Steps[1].HostCard.DamageBefore);
+                Assert.AreEqual(CardZone.Reserve, ally.Zone);
+                Assert.AreEqual(0, ally.BoardDamageModifier);
+                Assert.AreEqual(3, ally.GetDamage(allyDefinition));
+                Assert.AreEqual(round, state.RoundNumber);
+                Assert.AreEqual(sourceDies, dog.IsDead);
+            }
+        }
+
         private static MatchState CreateReadyState()
         {
             var state = new MatchState(SeatId.Host);

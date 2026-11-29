@@ -267,12 +267,27 @@ class P
         Check(await MatchRecovery.PlayerAsync(fs, recoveryId, "p2", true, now) == "preparing",
             "allocated seat cannot surrender before the match starts");
         await MatchRecovery.PollAsync(fs, recoveryId, null, recoveryToken, 1, now);
+        string routeJson = new JsonObject {
+            ["owner"] = "p2", ["matchId"] = recoveryId, ["route"] = 1,
+            ["ip"] = "example.invalid", ["port"] = 443
+        }.ToJsonString();
+        Check(await MatchRecovery.FindRouteAsync(fs, "p2", now) == "",
+            "fresh account has no recovery route");
+        await MatchRecovery.SaveRouteAsync(fs, "p2", recoveryId, routeJson);
+        Check(await MatchRecovery.FindRouteAsync(fs, "p2", now) == routeJson,
+            "new browser with no local storage discovers its active match by authenticated account");
+        Check(await MatchRecovery.FindRouteAsync(fs, "p1", now) == "",
+            "opponent cannot receive the other account recovery route");
+        Check(await Throws(() => MatchRecovery.SaveRouteAsync(fs, "p1", recoveryId, routeJson),
+            "bad_route"), "cannot save another account route");
         await MatchRecovery.PlayerAsync(fs, recoveryId, "p2", true, now);
         Check(await MatchRecovery.PollAsync(fs, recoveryId, null, recoveryToken, 1, now) == "p2",
             "dedicated receives pending surrender");
         await MatchService.ReportAsync(fs, Rep(recoveryId, recoveryToken, "HostWon", "p2", 3, T), now);
         Check(await MatchRecovery.PlayerAsync(fs, recoveryId, "p2", true, now) == "lost",
             "lost acknowledgement returns finalized dedicated result");
+        Check(await MatchRecovery.FindRouteAsync(fs, "p2", now) == "",
+            "finished match is not rediscovered after browser restart");
         recoveryId = MatchRecords.NewMatchId();
         recoveryToken = await NewMatch(recoveryId, T);
         var beforeDraw = await Coins("u1");

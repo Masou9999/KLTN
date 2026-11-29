@@ -270,9 +270,16 @@ namespace KLTN.CloudCode.MatchServer
         }
 
         [CloudCodeFunction("RecoverMatch")]
-        public async Task<string> RecoverMatch(IExecutionContext context, string matchId, bool surrender)
+        public async Task<string> RecoverMatch(IExecutionContext context, string matchId, bool surrender,
+            string recoveryRoute = null)
         {
-            return await MatchRecovery.PlayerAsync(await FirestoreAsync(context), matchId,
+            var db = await FirestoreAsync(context);
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (string.IsNullOrEmpty(matchId) && !surrender)
+                return await MatchRecovery.FindRouteAsync(db, context.PlayerId, now);
+            if (recoveryRoute != null && !surrender)
+                return await MatchRecovery.SaveRouteAsync(db, context.PlayerId, matchId, recoveryRoute);
+            return await MatchRecovery.PlayerAsync(db, matchId,
                 context.PlayerId, surrender, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         }
 

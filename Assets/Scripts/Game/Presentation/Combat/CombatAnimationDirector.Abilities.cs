@@ -33,7 +33,40 @@ namespace KLTN.Game.Presentation
         private readonly List<CardReviveFeedback> activeReviveFeedbacks =
             new List<CardReviveFeedback>();
 
+        private RectTransform abilityEffectsLayer;
         private RectTransform abilityInputBlocker;
+
+        /// <summary>
+        /// Keeps the combat coordinate space while rendering skill visuals above mana.
+        /// The root stretches with its parent and never receives pointer events.
+        /// </summary>
+        private RectTransform AbilityEffectsLayer
+        {
+            get
+            {
+                if (abilityEffectsLayer != null)
+                {
+                    return abilityEffectsLayer;
+                }
+
+                var root = new GameObject("AbilityEffectsLayer",
+                    typeof(RectTransform), typeof(Canvas), typeof(CanvasGroup));
+                root.layer = animationLayer.gameObject.layer;
+                abilityEffectsLayer = (RectTransform)root.transform;
+                abilityEffectsLayer.SetParent(animationLayer, false);
+                abilityEffectsLayer.anchorMin = Vector2.zero;
+                abilityEffectsLayer.anchorMax = Vector2.one;
+                abilityEffectsLayer.pivot = animationLayer.pivot;
+                abilityEffectsLayer.offsetMin = Vector2.zero;
+                abilityEffectsLayer.offsetMax = Vector2.zero;
+                MatchSorting.ApplyAbilityEffects(root.GetComponent<Canvas>());
+                CanvasGroup group = root.GetComponent<CanvasGroup>();
+                group.interactable = false;
+                group.blocksRaycasts = false;
+                return abilityEffectsLayer;
+            }
+        }
+
         private Sprite abilityGlowSprite;
         private Texture2D abilityGlowTexture;
         private LightningEffectView lightningView;
@@ -316,10 +349,10 @@ namespace KLTN.Game.Presentation
                     {
                         var go = new GameObject("ManaReduction", typeof(RectTransform),
                             typeof(ManaReductionView));
-                        go.transform.SetParent(animationLayer, false);
+                        go.transform.SetParent(AbilityEffectsLayer, false);
                         manaReductionView = go.GetComponent<ManaReductionView>();
                     }
-                    yield return manaReductionView.Play(manaReductionProfile, animationLayer,
+                    yield return manaReductionView.Play(manaReductionProfile, AbilityEffectsLayer,
                         target, effect.targetBefore.energy, effect.targetAfter.energy,
                         effect.abilityId == CardCostCalculator.AlliedDeathReductionId, sfxAudioSource);
                 }
@@ -347,11 +380,11 @@ namespace KLTN.Game.Presentation
                 if (feastView == null)
                 {
                     var viewObject = new GameObject("MaDoiFeast", typeof(RectTransform), typeof(FeastEffectView));
-                    viewObject.transform.SetParent(animationLayer, false);
+                    viewObject.transform.SetParent(AbilityEffectsLayer, false);
                     feastView = viewObject.GetComponent<FeastEffectView>();
                 }
                 AbilityPresentationTrace.Record(currentUpdate, "vfx-begin", effect);
-                yield return feastView.Play(feast, animationLayer, source.CardRect, target.CardRect, sfxAudioSource);
+                yield return feastView.Play(feast, AbilityEffectsLayer, source.CardRect, target.CardRect, sfxAudioSource);
                 AbilityPresentationTrace.Record(currentUpdate, "vfx-end", effect);
                 yield return boardPresenter.AnimateCollapseCardInReserveLayout(target);
                 // Transformation replaces the generic kill/shatter presentation only.
@@ -371,7 +404,7 @@ namespace KLTN.Game.Presentation
                 target.GetComponent<CardDeathFeedback>()?.ClearTargetPreviewCrack();
                 yield return GetSpiritView().PlayKill(
                     spirit,
-                    animationLayer,
+                    AbilityEffectsLayer,
                     source.CardRect,
                     target.CardRect,
                     sfxAudioSource
@@ -383,10 +416,10 @@ namespace KLTN.Game.Presentation
                 {
                     var viewObject = new GameObject("OngKeBonk", typeof(RectTransform),
                         typeof(BonkEffectView));
-                    viewObject.transform.SetParent(animationLayer, false);
+                    viewObject.transform.SetParent(AbilityEffectsLayer, false);
                     bonkView = viewObject.GetComponent<BonkEffectView>();
                 }
-                yield return bonkView.Play(bonk, animationLayer, target.CardRect, sfxAudioSource);
+                yield return bonkView.Play(bonk, AbilityEffectsLayer, target.CardRect, sfxAudioSource);
             }
             else if (bite != null)
             {
@@ -394,10 +427,10 @@ namespace KLTN.Game.Presentation
                 {
                     var viewObject = new GameObject("MaTranhBite", typeof(RectTransform),
                         typeof(BiteEffectView));
-                    viewObject.transform.SetParent(animationLayer, false);
+                    viewObject.transform.SetParent(AbilityEffectsLayer, false);
                     biteView = viewObject.GetComponent<BiteEffectView>();
                 }
-                yield return biteView.Play(bite, animationLayer, target.CardRect, sfxAudioSource);
+                yield return biteView.Play(bite, AbilityEffectsLayer, target.CardRect, sfxAudioSource);
             }
             else if (lightning != null)
             {
@@ -405,11 +438,11 @@ namespace KLTN.Game.Presentation
                 {
                     var viewObject = new GameObject("ThanTrungLightning", typeof(RectTransform),
                         typeof(LightningEffectView));
-                    viewObject.transform.SetParent(animationLayer, false);
+                    viewObject.transform.SetParent(AbilityEffectsLayer, false);
                     lightningView = viewObject.GetComponent<LightningEffectView>();
                 }
                 yield return lightningView.Play(
-                    lightning, animationLayer, source != null ? source.CardRect : null,
+                    lightning, AbilityEffectsLayer, source != null ? source.CardRect : null,
                     target.CardRect, GetAbilityGlowSprite(), sfxAudioSource
                 );
             }
@@ -482,7 +515,7 @@ namespace KLTN.Game.Presentation
             if (spiritView == null)
             {
                 var go = new GameObject("ThienLinhCaiSpirit", typeof(RectTransform), typeof(SpiritSpellView));
-                go.transform.SetParent(animationLayer, false);
+                go.transform.SetParent(AbilityEffectsLayer, false);
                 spiritView = go.GetComponent<SpiritSpellView>();
             }
             return spiritView;
@@ -563,13 +596,13 @@ namespace KLTN.Game.Presentation
             if (batView == null)
             {
                 var go = new GameObject("MaCangSungBats", typeof(RectTransform), typeof(BatSwarmView));
-                go.transform.SetParent(animationLayer, false);
+                go.transform.SetParent(AbilityEffectsLayer, false);
                 batView = go.GetComponent<BatSwarmView>();
             }
             Canvas.ForceUpdateCanvases();
             var enemyFeedback = damage.nexusOwner == viewer ? selfNexusFeedback : opponentNexusFeedback;
             var allyFeedback = damage.sourceOwner == viewer ? selfNexusFeedback : opponentNexusFeedback;
-            yield return batView.Play(batProfile, animationLayer, source.CardRect, enemy, ally,
+            yield return batView.Play(batProfile, AbilityEffectsLayer, source.CardRect, enemy, ally,
                 Mathf.Max(0, damage.nexusHealthBefore-damage.nexusHealthAfter),
                 heal == null ? 0 : Mathf.Max(0, heal.nexusHealthAfter-heal.nexusHealthBefore),
                 () => enemyFeedback?.PresentHealth(damage.nexusHealthAfter),
@@ -680,7 +713,7 @@ PlayVongNhiImpactSfx();
                 SpiritSpellProfile spirit = ResolveSpiritProfile(effect);
                 if (spirit != null && source != null)
                 {
-                    yield return GetSpiritView().PlayRevive(spirit, animationLayer,
+                    yield return GetSpiritView().PlayRevive(spirit, AbilityEffectsLayer,
                         source.CardRect, copy, feedback, 0, 0, 1f, sfxAudioSource);
                 }
                 else
@@ -739,7 +772,7 @@ PlayVongNhiImpactSfx();
                 try
                 {
                     AbilityPresentationTrace.Record(currentUpdate, "vfx-begin", effect);
-                    yield return GetSpiritView().PlayRevive(spirit, animationLayer, source.CardRect, revived,
+                    yield return GetSpiritView().PlayRevive(spirit, AbilityEffectsLayer, source.CardRect, revived,
                         spiritFeedback, effect.reviveDamageBonus, effect.reviveHealthBonus, restingAlpha, sfxAudioSource);
                     AbilityPresentationTrace.Record(currentUpdate, "vfx-end", effect);
                 }
@@ -815,8 +848,8 @@ PlayVongNhiImpactSfx();
             Color tint
         )
         {
-            Vector2 start = animationLayer.InverseTransformPoint(startWorld);
-            Vector2 end = animationLayer.InverseTransformPoint(endWorld);
+            Vector2 start = AbilityEffectsLayer.InverseTransformPoint(startWorld);
+            Vector2 end = AbilityEffectsLayer.InverseTransformPoint(endWorld);
             Vector2 direction = end - start;
             Vector2 normal = new Vector2(-direction.y, direction.x).normalized;
             Vector2 control = (start + end) * 0.5f + normal * abilityProjectileArc;
@@ -863,7 +896,7 @@ PlayVongNhiImpactSfx();
 
         private IEnumerator PlayAbilityImpact(Vector3 worldPosition)
         {
-            Vector2 center = animationLayer.InverseTransformPoint(worldPosition);
+            Vector2 center = AbilityEffectsLayer.InverseTransformPoint(worldPosition);
             Image flash = CreateAbilityGlow("AbilityImpactFlash", Color.white, 84f);
             flash.rectTransform.anchoredPosition = center;
 
@@ -914,7 +947,7 @@ PlayVongNhiImpactSfx();
 
         private IEnumerator PlayReviveLightning(Vector3 worldPosition)
         {
-            Vector2 center = animationLayer.InverseTransformPoint(worldPosition);
+            Vector2 center = AbilityEffectsLayer.InverseTransformPoint(worldPosition);
             Image flash = CreateAbilityGlow("ReviveLightningFlash", reviveFlashColor, 120f);
             flash.rectTransform.anchoredPosition = center;
 
@@ -975,7 +1008,7 @@ PlayVongNhiImpactSfx();
             );
 
             var rect = (RectTransform)gameObject.transform;
-            rect.SetParent(animationLayer, false);
+            rect.SetParent(AbilityEffectsLayer, false);
             rect.anchorMin = new Vector2(0.5f, 0.5f);
             rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = Vector2.one * size;
@@ -998,7 +1031,7 @@ PlayVongNhiImpactSfx();
             );
 
             var rect = (RectTransform)gameObject.transform;
-            rect.SetParent(animationLayer, false);
+            rect.SetParent(AbilityEffectsLayer, false);
             rect.anchorMin = new Vector2(0.5f, 0.5f);
             rect.anchorMax = new Vector2(0.5f, 0.5f);
 
@@ -1246,6 +1279,13 @@ PlayVongNhiImpactSfx();
 
             activeReviveFeedbacks.Clear();
             ClearAbilityGraphics();
+
+            if (abilityEffectsLayer != null)
+            {
+                abilityEffectsLayer.gameObject.SetActive(false);
+                Destroy(abilityEffectsLayer.gameObject);
+                abilityEffectsLayer = null;
+            }
 
             if (abilityGlowSprite != null)
             {

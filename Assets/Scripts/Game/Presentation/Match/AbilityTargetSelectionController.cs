@@ -652,29 +652,26 @@ private void ClearLocalState()
 
         private string BuildPrompt()
         {
-            if (pendingSelection == null)
+            if (pendingSelection?.requirements == null)
             {
                 return string.Empty;
             }
 
-            if (IsSelectionComplete())
+            bool ally = false;
+            bool enemy = false;
+            bool handOnly = pendingSelection.requirements.Length > 0;
+            foreach (AbilityTargetRequirementDto requirement in pendingSelection.requirements)
             {
-                return $"Kỹ năng {pendingSelection.abilityId}: " + "đã chọn đủ mục tiêu.";
+                ally |= requirement.relation == (int)TargetRelation.Ally;
+                enemy |= requirement.relation == (int)TargetRelation.Enemy;
+                handOnly &= requirement.zones == (int)AbilityTargetZone.DrawHand;
             }
 
-            AbilityTargetRequirementDto current = FindCurrentRequirement();
-
-            if (current == null)
-            {
-                return $"Kỹ năng {pendingSelection.abilityId}: " + "hãy chọn mục tiêu.";
-            }
-
-            List<string> selected = GetTargets(current.slot);
-
-            return $"Kỹ năng {pendingSelection.abilityId}: "
-                + $"chọn {GetRelationText(current.relation)} "
-                + $"làm {GetSlotText(current.slot)} "
-                + $"({selected.Count}/{current.count}).";
+            if (handOnly) return "HÃY CHỌN 1 LÁ BÀI CHƯA TRIỆU HỒI";
+            if (ally && enemy) return "HÃY CHỌN 1 LÁ BÀI CỦA BẠN VÀ 1 LÁ BÀI CỦA ĐỐI THỦ";
+            if (ally) return "HÃY CHỌN 1 LÁ BÀI CỦA BẠN";
+            if (enemy) return "HÃY CHỌN 1 LÁ BÀI CỦA ĐỐI THỦ";
+            return "HÃY CHỌN 1 LÁ BÀI";
         }
 
         #endregion
@@ -858,29 +855,11 @@ private void ClearLocalState()
         {
             if (promptLabel != null)
             {
-                promptLabel.text = message ?? string.Empty;
-            }
-        }
-
-        private static string GetSlotText(int slot)
-        {
-            return slot == (int)AbilityTargetSlot.Secondary
-                ? "mục tiêu phụ"
-                : "mục tiêu chính";
-        }
-
-        private static string GetRelationText(int relation)
-        {
-            switch ((TargetRelation)relation)
-            {
-                case TargetRelation.Ally:
-                    return "một đồng minh";
-
-                case TargetRelation.Enemy:
-                    return "một kẻ địch";
-
-                default:
-                    return "một lá bài";
+                promptLabel.text = (message ?? string.Empty).ToUpperInvariant();
+                promptLabel.enableAutoSizing = false;
+                promptLabel.fontSize = 32f;
+                promptLabel.color = new Color32(255, 191, 64, 255);
+                promptLabel.raycastTarget = false;
             }
         }
 

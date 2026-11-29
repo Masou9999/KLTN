@@ -2078,6 +2078,22 @@ namespace KLTN.Game.Presentation
                 {
                     plan.view.GetComponent<CardShadowVFX>()?.HideShadow();
                     DockSourceCardIntoReserve(plan.view, plan.reserveRoot, dockSiblingIndex);
+                    // Combat DTOs contain buffed pre-combat stats. Once docked,
+                    // use the server's reserve stats even while death abilities animate.
+                    CardViewDto[] reserve = plan.reserveRoot == selfReserveRoot
+                        ? postCombatSnapshot?.self?.reserve
+                        : postCombatSnapshot?.opponent?.reserve;
+                    if (reserve != null)
+                    {
+                        foreach (CardViewDto card in reserve)
+                        {
+                            if (card != null && card.instanceId == plan.view.InstanceId)
+                            {
+                                plan.view.BindFaceUp(card, FindArtwork(card.definitionId));
+                                break;
+                            }
+                        }
+                    }
                 }
             }
         }

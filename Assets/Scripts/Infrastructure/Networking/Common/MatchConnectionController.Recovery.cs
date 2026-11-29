@@ -57,6 +57,25 @@ public sealed partial class MatchConnectionController
             port = dedicatedPort, code = listenJoinCode, sessionId = UgsSessionService.Instance.SessionId
         };
         SaveRecord();
+        _ = SaveCloudRouteAsync(saved);
+    }
+
+    private async Task SaveCloudRouteAsync(SavedMatch record)
+    {
+        string json = JsonUtility.ToJson(record);
+        while (this != null && saved == record && SignedInPlayer == record.owner)
+        {
+            try
+            {
+                await ListenMatchClient.SaveRecoveryAsync(record.matchId, json);
+                return;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[Reconnect] Could not save recovery route: {ex.Message}");
+            }
+            await FrameDelay.Delay(3000);
+        }
     }
 
     private void OnSettlementConfirmed(MatchSettlementDto receipt)
@@ -86,7 +105,28 @@ public sealed partial class MatchConnectionController
     {
         string player = SignedInPlayer;
         if (string.IsNullOrEmpty(player)) return;
-        string json = PlayerPrefs.GetString(RecoveryKey + player);
+        _ = RestoreAtMenuAsync(player);
+    }
+
+    private static async Task RestoreAtMenuAsync(string player)
+    {
+        string json;
+        try
+        {
+            json = await ListenMatchClient.FindRecoveryAsync();
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning($"[Reconnect] MainMenu lookup failed: {ex.Message}");
+            if (player == SignedInPlayer &&
+                UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == SceneNames.MainMenu)
+                Ensure().overlay.ShowDialog("Chưa kiểm tra được trận đang chơi. Vui lòng thử lại.",
+                    "Kiểm tra lại", RestoreAtMenu, "Đóng", () => Ensure().overlay.HideDialog());
+            return;
+        }
+        if (player != SignedInPlayer ||
+            UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != SceneNames.MainMenu) return;
+        if (string.IsNullOrEmpty(json)) json = PlayerPrefs.GetString(RecoveryKey + player);
         if (string.IsNullOrEmpty(json)) return;
         var record = JsonUtility.FromJson<SavedMatch>(json);
         if (record == null || record.owner != player || string.IsNullOrEmpty(record.matchId)) return;
