@@ -1,4 +1,5 @@
 using System.Collections;
+using KLTN.Game.Domain;
 using KLTN.Game.Networking;
 using UnityEngine;
 
@@ -23,6 +24,8 @@ namespace KLTN.Game.Presentation
         private bool pendingYourTurn;
         private ulong lastQueuedRevision = ulong.MaxValue;
         private int pendingRoundStartNumber;
+        private int pendingRoundOwner;
+        private int pendingViewerSeat;
 
         #endregion
 
@@ -35,7 +38,7 @@ namespace KLTN.Game.Presentation
 
             if (projection.Current != null)
             {
-                HandleSnapshotChanged(projection.Current);
+                ProcessSnapshot(projection.Current, true);
             }
         }
 
@@ -50,6 +53,7 @@ namespace KLTN.Game.Presentation
             {
                 StopCoroutine(playbackCoroutine);
                 playbackCoroutine = null;
+                transitionBanner?.CancelPlayback();
             }
 
             pendingYourTurn = false;
@@ -67,6 +71,11 @@ namespace KLTN.Game.Presentation
 
         private void HandleSnapshotChanged(MatchSnapshotDto snapshot)
         {
+            ProcessSnapshot(snapshot, false);
+        }
+
+        private void ProcessSnapshot(MatchSnapshotDto snapshot, bool restoring)
+        {
             if (snapshot == null)
             {
                 return;
@@ -77,7 +86,11 @@ namespace KLTN.Game.Presentation
             bool roundChanged = hasSnapshot && snapshot.roundNumber > previousRoundNumber;
 
             bool shouldShowFirstRound =
-                snapshot.roundNumber == 1 && (!hasSnapshot || previousRoundNumber < 1);
+                !restoring && snapshot.roundNumber == 1
+                && hasSnapshot && previousRoundNumber == 0
+                && snapshot.outcome == (int)MatchOutcome.Running;
+
+            transitionBanner?.SynchronizeAttackToken(snapshot, shouldShowFirstRound);
 
             bool isOwnTurn =
                 snapshot.viewerCanAct && snapshot.activeSeat == snapshot.viewerSeat;
@@ -114,6 +127,8 @@ namespace KLTN.Game.Presentation
             if (shouldShowFirstRound)
             {
                 pendingRoundStartNumber = 1;
+                pendingRoundOwner = snapshot.attackTokenOwner;
+                pendingViewerSeat = snapshot.viewerSeat;
             }
 
             if (shouldShowYourTurn)
@@ -137,7 +152,8 @@ namespace KLTN.Game.Presentation
 
                 if (roundNumber > 0 && transitionBanner != null)
                 {
-                    yield return transitionBanner.PlayRoundStart(roundNumber);
+                    yield return transitionBanner.PlayRoundStart(
+                        roundNumber, pendingRoundOwner, pendingViewerSeat);
                 }
 
                 if (pendingYourTurn)

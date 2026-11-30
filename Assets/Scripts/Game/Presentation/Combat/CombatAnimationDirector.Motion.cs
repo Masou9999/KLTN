@@ -152,7 +152,8 @@ namespace KLTN.Game.Presentation
                 yield break;
             }
 
-            yield return transitionBanner.PlayRoundStart(transition.nextRoundNumber);
+            yield return transitionBanner.PlayRoundStart(transition.nextRoundNumber,
+                transition.nextAttackTokenOwner, update.snapshot.viewerSeat);
         }
 
         #endregion

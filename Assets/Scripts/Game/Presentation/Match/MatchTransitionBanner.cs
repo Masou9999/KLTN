@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using KLTN.Game.Networking;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -50,6 +51,9 @@ namespace KLTN.Game.Presentation
 
         [SerializeField]
         private GameObject gameplayInputBlocker;
+
+        [SerializeField]
+        private AttackTokenPresenter attackToken;
 
         [Header("Colors")]
         [SerializeField]
@@ -147,6 +151,13 @@ private void SetPlaying(bool playing)
 
         private void OnDisable()
         {
+            CancelPlayback();
+        }
+
+        /// <summary>Releases presentation state when its owning coroutine is stopped.</summary>
+        public void CancelPlayback()
+        {
+            if (attackToken != null) attackToken.HideImmediately();
             HideVisualImmediate();
             SetGameplayBlocked(false);
             SetPlaying(false);
@@ -161,23 +172,29 @@ private void SetPlaying(bool playing)
             yield return Play("Lượt của bạn", yourTurnColor, SlideOrigin.Right);
         }
 
-        public IEnumerator PlayRoundStart(int roundNumber)
+        public void SynchronizeAttackToken(MatchSnapshotDto snapshot, bool deferFirstRound)
         {
-            yield return Play($"Vòng {roundNumber}", roundStartColor, SlideOrigin.Left);
+            if (attackToken != null) attackToken.Synchronize(snapshot, deferFirstRound);
+        }
+
+        public IEnumerator PlayRoundStart(int roundNumber, int owner, int viewerSeat)
+        {
+            yield return Play($"Vòng {roundNumber}", roundStartColor, SlideOrigin.Left,
+                roundNumber, owner, viewerSeat);
         }
 
         #endregion
 
         #region Playback
 
-        private IEnumerator Play(string message, Color color, SlideOrigin origin)
+        private IEnumerator Play(string message, Color color, SlideOrigin origin,
+            int roundNumber = 0, int owner = -1, int viewerSeat = -1)
         {
             if (!HasRequiredReferences())
             {
                 Debug.LogError(
                     $"{nameof(MatchTransitionBanner)} trên {name} chưa được gán đủ reference."
                 );
-
                 yield break;
             }
 
@@ -188,11 +205,21 @@ private void SetPlaying(bool playing)
 
             SetPlaying(true);
             SetGameplayBlocked(true);
+            bool completed = false;
 
             try
             {
                 Initialize();
+                if (roundNumber > 0 && attackToken != null)
+                {
+                    yield return attackToken.DisappearBeforeRound(roundNumber);
+                }
+
                 PrepareVisual(message, color, origin);
+                if (roundNumber > 0 && attackToken != null)
+                {
+                    attackToken.BeginRound(roundNumber, owner, viewerSeat);
+                }
 
                 float direction = (float)origin;
                 float travelDistance = GetBackgroundTravelDistance();
@@ -200,9 +227,19 @@ private void SetPlaying(bool playing)
                 yield return AnimateEnter(direction, travelDistance);
                 yield return WaitUnscaled(holdDuration);
                 yield return AnimateExit(direction, travelDistance);
+                // Readiness and gameplay remain blocked even if banner timings are shortened.
+                while (roundNumber > 0 && attackToken != null && attackToken.IsPlaying)
+                {
+                    yield return null;
+                }
+                completed = true;
             }
             finally
             {
+                if (!completed && roundNumber > 0 && attackToken != null)
+                {
+                    attackToken.HideImmediately();
+                }
                 HideVisualImmediate();
                 SetGameplayBlocked(false);
                 SetPlaying(false);

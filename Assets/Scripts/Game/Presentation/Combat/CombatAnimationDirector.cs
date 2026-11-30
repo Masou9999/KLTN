@@ -163,6 +163,7 @@ private static void SetCombatAnimating(bool isAnimating)
             }
 
             StopAllCoroutines();
+            transitionBanner?.CancelPlayback();
 
             ResetWaterDeaths();
 
